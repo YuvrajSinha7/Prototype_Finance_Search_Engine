@@ -3,11 +3,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from openai import OpenAI
+import google.generativeai as genai
 from typing import List
 from dotenv import load_dotenv
 
-# Load environment variables from .env
+# Load environment variables
 load_dotenv()
 
 # Initialize FastAPI app
@@ -16,14 +16,11 @@ app = FastAPI(title="Finance Assistant API")
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins for local dev
+    allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Initialize OpenAI Client
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 # Pydantic models for request validation
 class Message(BaseModel):
@@ -36,36 +33,37 @@ class ChatRequest(BaseModel):
 
 @app.post("/api/chat")
 async def chat_endpoint(request: ChatRequest):
-    if not os.getenv("OPENAI_API_KEY"):
-        raise HTTPException(status_code=500, detail="OPENAI_API_KEY is not set in the .env file.")
+    if not os.getenv("GEMINI_API_KEY"):
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not set.")
     
     try:
-        # Construct the conversation history for OpenAI
-        messages = [
-            {"role": "system", "content": "You are a professional mini Finance Assistant. You provide clear, structured, and insightful answers to financial questions. Feel free to use markdown formatting, bullet points, and code blocks to make your point clearer."}
-        ]
+        # Configure Gemini
+        genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
         
-        # Append previous user/assistant interaction history
-        for msg in request.history:
-            messages.append({"role": msg.role, "content": msg.content})
-            
-        # Append the new user message
-        messages.append({"role": "user", "content": request.message})
+        system_instruction = "You are a professional mini Finance Assistant. You provide clear, structured, and insightful answers to financial questions. Feel free to use markdown formatting, bullet points, and code blocks to make your point clearer."
         
-        # Call OpenAI API
-        response = client.chat.completions.create(
-            model="gpt-3.5-turbo", # or gpt-4o depending on preference
-            messages=messages,
-            temperature=0.7,
-            max_tokens=1000
+        # Instantiate model
+        model = genai.GenerativeModel(
+            model_name='gemini-2.5-flash',
+            system_instruction=system_instruction
         )
         
-        # Extract response content
-        bot_message = response.choices[0].message.content
-        return {"response": bot_message}
+        # Convert frontend history format (OpenAI style) to Gemini format
+        formatted_history = []
+        for msg in request.history:
+            role = "model" if msg.role == "assistant" else "user"
+            formatted_history.append({"role": role, "parts": [msg.content]})
+            
+        # Start chat with history
+        chat = model.start_chat(history=formatted_history)
+        
+        # Send new message
+        response = chat.send_message(request.message)
+        
+        return {"response": response.text}
         
     except Exception as e:
-        print(f"Error calling OpenAI API: {e}")
+        print(f"Error calling Gemini API: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 # Mount the static frontend files
@@ -77,7 +75,5 @@ else:
 
 if __name__ == "__main__":
     import uvicorn
-    # Cloud Run provides the PORT environment variable
     port = int(os.getenv("PORT", 8000))
-    # Run the server
     uvicorn.run("backend.main:app", host="0.0.0.0", port=port, reload=False)
