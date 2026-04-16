@@ -1,0 +1,12 @@
+.env
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+implementation_plan*.md
+walkthrough.md
+task.md
+.dockerignore

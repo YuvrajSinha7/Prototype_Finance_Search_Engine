@@ -1,0 +1,50 @@
+# Backend Implementation Plan: Mini Finance Search Engine
+
+We will build a powerful Retrieval-Augmented Generation (RAG) backend utilizing Python and FastAPI. This backend will process and index financial documents and provide intelligent, conversational responses to the frontend we just built.
+
+## User Review Required
+> [!IMPORTANT]
+> Please review this framework stack and let me know your preferences on the open questions below before we begin execution.
+
+## Proposed Changes
+
+We will introduce a Python-based backend architecture seamlessly connected to our frontend UI.
+
+### 1. Core Server & Architecture
+
+#### [NEW] `backend/main.py`
+- A **FastAPI** application serving as the core API.
+- Middleware for CORS configuration so our local HTML frontend can talk to the backend without issues.
+- A `POST /api/chat` endpoint designed to receive user prompts from the frontend.
+
+### 2. RAG & LLM Integration Configuration
+
+#### [NEW] `backend/rag_engine.py`
+- Integration with **LangChain**.
+- Setup of a local vector database (**ChromaDB**) to store document embeddings.
+- Logic to retrieve context-relevant financial chunks and pass them into the LLM (Large Language Model) to generate highly accurate answers.
+
+#### [NEW] `backend/ingest.py`
+- A utility script to load financial documents (e.g., PDFs or text files from a `data/` folder), chunk them using LangChain text splitters, and save them into the Chroma vector store.
+
+### 3. Frontend Wire-up
+
+#### [MODIFY] `index.js`
+- Modify the `handleSendMessage` mock function to make a real `fetch()` request to `http://localhost:8000/api/chat`.
+- Stream or parse the Markdown response returned by the LLM.
+
+#### [NEW] `requirements.txt`
+- List of dependencies: `fastapi`, `uvicorn`, `langchain`, `langchain-community`, `chromadb`, and either `openai` or `google-generativeai`.
+
+## Open Questions
+
+> [!QUESTION]
+> 1. **LLM Provider**: Would you prefer to use **OpenAI** (requires an OpenAI API key) or **Google Gemini** (requires a Gemini API key) for generating responses and embeddings?
+> 2. **Documents**: Do you have specific financial documents (like PDFs or text files) that you want this engine to search through, or should I create some mock financial data for testing?
+> 3. **Environment**: We will use a `.env` file to store your API keys securely. Do you prefer `pip` or a virtual environment setup?
+
+## Verification Plan
+### Automated Tests
+- Run `uvicorn backend.main:app --reload` to ensure the server starts seamlessly on port 8000.
+### Manual Verification
+- Test the frontend by submitting a query and observing if a real response is generated based on the vector database context.
